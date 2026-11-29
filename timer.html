@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#14213a">
+<title>TAROT タイムキーパー</title>
+<style>
+  :root{
+    --bg:#14213a; --card:#1d2f50; --card2:#24395f; --cream:#f6f1e8; --muted:#a9b3c6;
+    --gold:#d2b07a; --line:#2f466f; --talk:#e7c98f; --change:#8fc3d9; --rest:#9aa3b5; --long:#e3a0a8; --err:#ff9b8a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--cream)}
+  body{font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",Meiryo,sans-serif;
+       padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);-webkit-tap-highlight-color:transparent}
+  button{font:inherit;color:inherit;cursor:pointer}
+  .wrap{max-width:1200px;margin:0 auto;padding:12px 14px 40px}
+  .top{display:flex;align-items:center;gap:8px}
+  .top h1{margin:0;font-size:16px;font-weight:600;letter-spacing:.08em;flex:1}
+  .top h1 small{color:var(--gold);font-family:"Cormorant Garamond","Yu Mincho",serif;font-style:italic;font-weight:400;margin-left:6px}
+  .ibtn{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 11px;font-size:14px}
+  .net{font-size:12px;color:var(--muted);margin:4px 0 0}
+  .net.bad{color:var(--err)}
+  .clock{font-variant-numeric:tabular-nums;font-size:clamp(56px,15vw,120px);font-weight:300;text-align:center;letter-spacing:.02em;line-height:1.05;margin:10px 0 4px}
+  .clock .sec{font-size:.45em;color:var(--muted);margin-left:.1em}
+  .sim{display:none;background:#5a3b17;border:1px solid var(--gold);border-radius:12px;padding:8px 10px;margin:6px 0;font-size:14px;align-items:center;gap:6px;flex-wrap:wrap}
+  .sim.on{display:flex}
+  .sim b{flex:1;min-width:120px}
+  .sim button{background:#00000033;border:1px solid var(--gold);border-radius:8px;padding:4px 10px}
+  .sim button.sel{background:var(--gold);color:#222}
+  .grid{display:grid;gap:14px}
+  @media(min-width:900px){.grid{grid-template-columns:1.25fr 1fr;align-items:start}}
+  .main{background:var(--card);border-radius:20px;padding:18px 18px 20px;border:2px solid var(--line)}
+  .main.talk{border-color:var(--talk)} .main.change{border-color:var(--change)}
+  .state{display:inline-block;font-size:15px;font-weight:700;padding:4px 14px;border-radius:999px;background:var(--card2);letter-spacing:.1em}
+  .main.talk .state{background:var(--talk);color:#2a2008} .main.change .state{background:var(--change);color:#0d2531}
+  .who{font-size:clamp(22px,5vw,30px);font-weight:600;margin:12px 0 2px}
+  .menu{font-size:15px;color:var(--muted)}
+  .cd{font-variant-numeric:tabular-nums;font-size:clamp(64px,20vw,140px);font-weight:600;line-height:1;margin:14px 0 4px;text-align:center}
+  .cdl{text-align:center;color:var(--muted);font-size:14px}
+  .bar{height:12px;background:#0c1528;border-radius:99px;overflow:hidden;margin:14px 0 10px}
+  .bar i{display:block;height:100%;width:0;background:var(--talk);transition:width .3s}
+  .main.change .bar i{background:var(--change)}
+  .sub{font-size:16px;line-height:1.7}
+  .sub b{color:var(--gold);font-weight:600}
+  .nextsnd{margin-top:10px;font-size:13px;color:var(--muted)}
+  .list{background:var(--card);border-radius:20px;padding:10px;border:1px solid var(--line)}
+  .list h2{font-size:14px;margin:6px 8px 8px;color:var(--muted);font-weight:600;letter-spacing:.1em}
+  .row{display:flex;gap:10px;align-items:center;padding:10px;border-radius:12px;border:1px solid transparent}
+  .row+.row{margin-top:4px}
+  .row .t{font-variant-numeric:tabular-nums;width:96px;flex:none;font-size:15px}
+  .row .t small{display:block;color:var(--muted);font-size:11px}
+  .row .n{flex:1;min-width:0}
+  .row .n b{font-weight:600;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+  .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;background:var(--talk);color:#2a2008;margin-right:4px}
+  .tag.long{background:var(--long);color:#3a0f16} .tag.walk{background:transparent;border:1px solid var(--gold);color:var(--gold)}
+  .row.empty{color:var(--muted);cursor:pointer} .row.empty .n{font-size:14px}
+  .row.break{color:var(--rest);font-size:14px}
+  .row.past{opacity:.35}
+  .row.now{border-color:var(--gold);background:var(--card2)}
+  .row.walkrow{cursor:pointer}
+  .foot{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .foot button{flex:1;min-width:140px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:15px}
+  .note{font-size:12px;color:var(--muted);line-height:1.7;margin-top:12px}
+  /* 全画面のお知らせ */
+  .alert{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px;z-index:50}
+  .alert.on{display:flex;animation:flash 1s ease-in-out 3}
+  .alert.start{background:#2c5d3f} .alert.end{background:#7a2f37} .alert.warn{background:#6b5520}
+  .alert h3{font-size:clamp(34px,9vw,72px);margin:0 0 14px;line-height:1.25}
+  .alert p{font-size:clamp(18px,4.5vw,28px);margin:0;line-height:1.6}
+  .alert small{margin-top:28px;font-size:14px;opacity:.75}
+  @keyframes flash{50%{filter:brightness(1.5)}}
+  /* 開始・設定などの画面 */
+  .cover{position:fixed;inset:0;background:rgba(10,16,30,.94);display:none;align-items:center;justify-content:center;z-index:40;padding:20px}
+  .cover.on{display:flex}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;width:100%;max-width:440px;max-height:90vh;overflow:auto}
+  .panel h2{margin:0 0 6px;font-size:20px}
+  .panel p{color:var(--muted);font-size:14px;line-height:1.7;margin:6px 0 14px}
+  .big{display:block;width:100%;background:var(--gold);color:#1d1a12;border:0;border-radius:14px;padding:16px;font-size:18px;font-weight:700;margin-top:10px}
+  .ghost{display:block;width:100%;background:transparent;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;margin-top:8px}
+  .panel input[type=text],.panel input[type=password],.panel select{width:100%;padding:12px;font-size:17px;border-radius:10px;border:1px solid var(--line);background:#0f1a30;color:var(--cream)}
+  .fld{margin:14px 0}
+  .fld label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  .fld input[type=range]{width:100%}
+  .chk{display:flex;align-items:center;gap:10px;font-size:15px;margin:12px 0}
+  .chk input{width:22px;height:22px}
+  .tests{display:flex;gap:6px}
+  .tests button{flex:1;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 4px;font-size:14px}
+  .msg{color:var(--err);font-size:14px;min-height:1.4em;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1 id="ttl">TAROT タイムキーパー</h1>
+    <button class="ibtn" id="btnReload" title="最新の予約を読み込む">↻</button>
+    <button class="ibtn" id="btnFull" title="全画面">⛶</button>
+    <button class="ibtn" id="btnOpt" title="設定">⚙</button>
+  </div>
+  <div class="net" id="net">読み込み中…</div>
+
+  <div class="clock" id="clock">--:--<span class="sec">--</span></div>
+
+  <div class="sim" id="sim">
+    <b>練習モード（音と流れの確認用）</b>
+    <button data-sp="1">×1</button><button data-sp="10">×10</button><button data-sp="60">×60</button>
+    <button id="simEnd">終わる</button>
+  </div>
+
+  <div class="grid">
+    <section class="main" id="main">
+      <span class="state" id="state">—</span>
+      <div class="who" id="who"></div>
+      <div class="menu" id="menu"></div>
+      <div class="cd" id="cd">--:--</div>
+      <div class="cdl" id="cdl"></div>
+      <div class="bar"><i id="bar"></i></div>
+      <div class="sub" id="sub"></div>
+      <div class="nextsnd" id="nextsnd"></div>
+    </section>
+    <section class="list">
+      <h2>本日の流れ</h2>
+      <div id="rows"></div>
+      <div class="note">空き枠をタップすると、当日のお客様（飛び込み）を入れられます（この端末だけに保存）。</div>
+    </section>
+  </div>
+
+  <div class="foot">
+    <button id="btnPractice">練習モード</button>
+    <button id="btnTest">音のテスト</button>
+  </div>
+  <div class="note">
+    ・音が鳴るとき：<b>鑑定開始</b>／<b>終了の予告</b>（設定で変更）／<b>鑑定終了＝転換スタート</b>。転換が終わると次の方の「開始」の音が鳴ります。<br>
+    ・画面を開いたまま（スリープさせずに）使ってください。iPhone はマナーモードでも鳴るよう設定していますが、念のため音量を上げておいてください。
+  </div>
+</div>
+
+<!-- お知らせ（音と一緒に全画面で表示） -->
+<div class="alert" id="alert"><h3 id="aT"></h3><p id="aP"></p><small>タップで閉じる</small></div>
+
+<!-- 開始画面 -->
+<div class="cover" id="cvStart">
+  <div class="panel">
+    <h2>タイムキーパー</h2>
+    <p>ボタンを押すと始まります。<br>（スマホは、ボタンを押さないと音が鳴らない仕組みのため）</p>
+    <div id="keyBox" style="display:none">
+      <div class="fld"><label>合言葉（スプレッドシートの「設定」シートにあります）</label>
+        <input type="password" id="keyIn" autocomplete="off"></div>
+    </div>
+    <div class="msg" id="startMsg"></div>
+    <button class="big" id="btnStart">はじめる</button>
+  </div>
+</div>
+
+<!-- 設定 -->
+<div class="cover" id="cvOpt">
+  <div class="panel">
+    <h2>設定</h2>
+    <div class="fld"><label>終了の予告</label>
+      <select id="oWarn">
+        <option value="0">鳴らさない</option><option value="1">1分前</option><option value="2">2分前</option>
+        <option value="3">3分前</option><option value="5">5分前</option>
+      </select></div>
+    <div class="fld"><label>音量</label><input type="range" id="oVol" min="0.1" max="1" step="0.05"></div>
+    <label class="chk"><input type="checkbox" id="oVib">ふるえる（Android のみ）</label>
+    <label class="chk"><input type="checkbox" id="oHide">お名前を隠す（お客様から画面が見えるとき）</label>
+    <div class="fld"><label>音のテスト</label>
+      <div class="tests"><button data-snd="start">開始</button><button data-snd="warn">予告</button><button data-snd="end">終了</button></div></div>
+    <button class="ghost" id="oClearWalk">当日追加した枠をすべて消す</button>
+    <button class="ghost" id="oKey">合言葉を入れ直す</button>
+    <button class="big" id="oClose">閉じる</button>
+  </div>
+</div>
+
+<!-- 空き枠 / 当日枠 -->
+<div class="cover" id="cvSlot">
+  <div class="panel">
+    <h2 id="slT"></h2>
+    <p id="slP"></p>
+    <div id="slBtns"></div>
+    <button class="ghost" id="slClose">閉じる</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var API = 'https://script.google.com/macros/s/AKfycbz9ldLbnVkMjPEDdAqxRhXr7VljOktwgAOFF4YbS0QWaOkQmP98JyctNo44lfcAq93G/exec';
+  var LS = { key: 'tk_key', data: 'tk_data', walk: 'tk_walk', opt: 'tk_opt' };
+  var $ = function (id) { return document.getElementById(id); };
+
+  var opt = { warn: 2, vol: 0.8, vib: true, hide: false };
+  try { Object.assign(opt, JSON.parse(localStorage.getItem(LS.opt) || '{}')); } catch (e) {}
+  function saveOpt() { localStorage.setItem(LS.opt, JSON.stringify(opt)); }
+
+  // 合言葉：URLの #key=xxx で渡せる（1回開けばこの端末に保存）
+  var key = localStorage.getItem(LS.key) || '';
+  var hm = location.hash.match(/key=([^&]+)/);
+  if (hm) { key = decodeURIComponent(hm[1]); localStorage.setItem(LS.key, key); history.replaceState(null, '', location.pathname); }
+
+  var data = null, fetchedAt = 0, netOk = false;
+  try { var c = JSON.parse(localStorage.getItem(LS.data) || 'null'); if (c) { data = c.d; fetchedAt = c.at; } } catch (e) {}
+
+  /* ---------- 時計（練習モードでは仮の時刻を早送り） ---------- */
+  var sim = null;
+  function now() { var r = Date.now(); return sim ? sim.v + (r - sim.r) * sim.sp : r; }
+  function dayBase(t) { var d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function todayKey() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function toMin(s) { var m = String(s || '').match(/(\d{1,2})\s*[:：]\s*(\d{2})/); return m ? +m[1] * 60 + +m[2] : NaN; }
+  function hhmm(n) { n = Math.round(n); return Math.floor(n / 60) + ':' + ('0' + (n % 60)).slice(-2); }
+  function mmss(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000));
+    var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    return (h ? h + ':' + ('0' + m).slice(-2) : m) + ':' + ('0' + x).slice(-2);
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function nm(b) { return opt.hide ? 'お客様' : (b.name || 'お客様') + ' 様'; }
+
+  /* ---------- 当日追加の枠（この端末だけ） ---------- */
+  var walk = [];
+  try { var w = JSON.parse(localStorage.getItem(LS.walk) || 'null'); if (w && w.day === todayKey()) walk = w.list || []; } catch (e) {}
+  function saveWalk() { localStorage.setItem(LS.walk, JSON.stringify({ day: todayKey(), list: walk })); }
+
+  /* ---------- 予定を組み立てる ---------- */
+  var items = [], bks = [], events = [], menus = {};
+  function build() {
+    items = []; bks = []; events = []; menus = {};
+    if (!data) return;
+    (data.menus || []).forEach(function (m) {
+      var d = parseInt(String(m.duration).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 65248); }).match(/\d+/) || 0, 10);
+      menus[m.name] = { dur: d, size: m.size || 1 };
+    });
+    var slots = (data.slots || []).map(function (s) { return { type: s.type, s: toMin(s.start), e: toMin(s.end) }; })
+      .filter(function (s) { return !isNaN(s.s) && !isNaN(s.e); });
+
+    function mk(menu, s, e, name, isWalk) {
+      var m = menus[menu] || { dur: e - s, size: 1 };
+      return { menu: menu, s: s, e: e, se: Math.min(e, s + (m.dur || e - s)), name: name, walk: isWalk, long: m.size > 1 };
+    }
+    (data.bookings || []).forEach(function (b) {
+      var s = toMin(b.start), e = toMin(b.end);
+      if (!isNaN(s) && !isNaN(e)) bks.push(mk(b.menu, s, e, b.name, false));
+    });
+    walk.forEach(function (w) {
+      var s = toMin(w.start), m = menus[w.menu]; if (isNaN(s) || !m) return;
+      var i = slots.findIndex(function (x) { return x.s === s; }); if (i < 0) return;
+      var use = slots.slice(i, i + m.size);
+      if (use.length !== m.size || use.some(function (x, k) { return x.type !== 'slot' || (k && x.s !== use[k - 1].e); })) return;
+      var e = use[use.length - 1].e;
+      if (bks.some(function (b) { return b.s < e && s < b.e; })) return; // 予約が優先
+      bks.push(mk(w.menu, s, e, w.name || '当日のお客様', true));
+    });
+    bks.sort(function (a, b) { return a.s - b.s; });
+
+    slots.forEach(function (sl) {
+      var b = bks.filter(function (x) { return x.s < sl.e && sl.s < x.e; })[0];
+      if (b) { if (items.indexOf(b) < 0) { b.kind = 'bk'; items.push(b); } return; }
+      items.push({ kind: sl.type === 'break' ? 'break' : 'empty', s: sl.s, e: sl.e });
+    });
+    bks.forEach(function (b) { if (items.indexOf(b) < 0) { b.kind = 'bk'; items.push(b); } }); // 枠の外の予約
+    items.sort(function (a, b) { return a.s - b.s; });
+
+    bks.forEach(function (b, i) {
+      events.push({ id: 'start' + b.s, type: 'start', m: b.s, b: b, i: i });
+      if (opt.warn > 0 && b.se - opt.warn > b.s) events.push({ id: 'warn' + b.s, type: 'warn', m: b.se - opt.warn, b: b, i: i });
+      events.push({ id: 'end' + b.s, type: 'end', m: b.se, b: b, i: i });
+    });
+    events.sort(function (a, b) { return a.m - b.m; });
+  }
+  function nextBk(afterMin) { return bks.filter(function (b) { return b.s >= afterMin - 1e-9; })[0] || null; }
+
+  /* ---------- 音（Web Audio で合成。音源ファイルは不要） ---------- */
+  var ac = null, master = null;
+  function initAudio() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} // iPhoneのマナーモード対策
+    if (!ac) {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      ac = new AC(); master = ac.createGain(); master.connect(ac.destination);
+    }
+    if (ac.state === 'suspended') ac.resume();
+    var o = ac.createOscillator(), g = ac.createGain(); g.gain.value = 0; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.05);
+  }
+  function bell(f, at, len, vol) {
+    var t = ac.currentTime + at;
+    [[1, 1], [2.01, 0.35], [3.0, 0.12]].forEach(function (p) {
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.value = f * p[0];
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol * p[1], t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len / p[0]);
+      o.connect(g); g.connect(master); o.start(t); o.stop(t + len + 0.1);
+    });
+  }
+  var SOUNDS = {
+    start: function () { [784, 988, 1175, 1568].forEach(function (f, i) { bell(f, i * 0.22, 1.6, 0.5); }); },
+    warn: function () { bell(1047, 0, 1.4, 0.35); bell(1047, 0.45, 1.6, 0.35); },
+    end: function () { for (var r = 0; r < 2; r++) [1319, 1047, 880, 659].forEach(function (f, i) { bell(f, r * 2.6 + i * 0.5, 2.2, 0.6); }); }
+  };
+  var VIB = { start: [300, 150, 300], warn: [200], end: [600, 200, 600, 200, 600] };
+  function play(type) {
+    if (!ac) initAudio(); if (!ac) return;
+    if (ac.state === 'suspended') ac.resume();
+    master.gain.value = opt.vol;
+    SOUNDS[type]();
+    if (opt.vib && navigator.vibrate) navigator.vibrate(VIB[type]);
+  }
+
+  /* ---------- 時間になったら鳴らす ---------- */
+  var lastT = null, alertTimer = null;
+  function checkEvents(t) {
+    if (lastT === null || t < lastT || t - lastT > 5 * 60000) { lastT = t; return; } // 時刻が飛んだときは鳴らさない
+    var base = dayBase(t), hit = null, rank = { warn: 1, start: 2, end: 3 };
+    events.forEach(function (ev) {
+      var et = base + ev.m * 60000;
+      if (et > lastT && et <= t && (!hit || rank[ev.type] >= rank[hit.type])) hit = ev;
+    });
+    lastT = t;
+    if (hit) fire(hit);
+  }
+  function fire(ev) {
+    var b = ev.b, nx = nextBk(b.e), h, p;
+    if (ev.type === 'start') {
+      h = '鑑定スタート';
+      p = esc(nm(b)) + '<br>' + esc(b.menu) + '　' + hhmm(b.s) + '〜' + hhmm(b.se);
+    } else if (ev.type === 'warn') {
+      h = '終了 ' + opt.warn + '分前';
+      p = esc(nm(b)) + '　' + hhmm(b.se) + ' に終了です';
+    } else {
+      h = '鑑定終了の時間です';
+      p = (b.e > b.se ? '転換 ' + Math.round(b.e - b.se) + '分（〜' + hhmm(b.e) + '）<br>' : '') +
+          (nx ? '次は ' + hhmm(nx.s) + '　' + esc(nm(nx)) + '（' + esc(nx.menu) + '）' : '次の予約はありません');
+    }
+    play(ev.type);
+    $('alert').className = 'alert on ' + ev.type;
+    $('aT').textContent = h;
+    $('aP').innerHTML = p;
+    clearTimeout(alertTimer);
+    alertTimer = setTimeout(hideAlert, ev.type === 'warn' ? 8000 : 25000);
+  }
+  function hideAlert() { $('alert').className = 'alert'; }
+  $('alert').onclick = hideAlert;
+
+  /* ---------- 画面の表示 ---------- */
+  var lastListKey = '';
+  function render() {
+    var t = now(), d = new Date(t), base = dayBase(t), m = (t - base) / 60000;
+    $('clock').innerHTML = d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2) + '<span class="sec">' + ('0' + d.getSeconds()).slice(-2) + '</span>';
+    var ms = function (min) { return base + min * 60000 - t; };
+
+    var cls = '', st = '—', who = '', menu = '', cd = '--:--', cdl = '', pct = 0, sub = '';
+    if (!data) {
+      st = 'データなし'; sub = '予約データを読み込めていません。↻ を押してください。';
+    } else {
+      var cur = items.filter(function (x) { return x.s <= m && m < x.e; })[0];
+      var first = items[0], last = items[items.length - 1];
+      if (cur && cur.kind === 'bk' && m < cur.se) {
+        cls = 'talk'; st = '鑑定中'; who = nm(cur); menu = esc(cur.menu) + (cur.walk ? '（当日）' : '') + '　' + hhmm(cur.s) + '〜' + hhmm(cur.se);
+        cd = mmss(ms(cur.se)); cdl = '終了まで'; pct = (m - cur.s) / (cur.se - cur.s);
+        var n1 = nextBk(cur.e);
+        sub = '終了 <b>' + hhmm(cur.se) + '</b>' + (cur.e > cur.se ? '　→ 転換 ' + Math.round(cur.e - cur.se) + '分' : '') +
+              '<br>次：' + (n1 ? '<b>' + hhmm(n1.s) + '</b>　' + esc(nm(n1)) + '（' + esc(n1.menu) + '）' : 'なし');
+      } else if (cur && cur.kind === 'bk') {
+        var n2 = nextBk(cur.e);
+        cls = 'change'; st = '転換中';
+        who = n2 && n2.s === cur.e ? '次：' + nm(n2) : '次の予約なし';
+        menu = n2 && n2.s === cur.e ? esc(n2.menu) + '　' + hhmm(n2.s) + '〜' + hhmm(n2.se) : '';
+        cd = mmss(ms(cur.e)); cdl = '転換の終わり（' + hhmm(cur.e) + '）まで'; pct = (m - cur.se) / (cur.e - cur.se);
+        sub = 'お見送り・片付け・次の方のご案内を';
+        if (n2 && n2.s !== cur.e) sub += '<br>次：<b>' + hhmm(n2.s) + '</b>　' + esc(nm(n2));
+      } else {
+        var n3 = nextBk(m);
+        if (cur && cur.kind === 'break') { st = '休憩'; cdl = '休憩の終わり（' + hhmm(cur.e) + '）まで'; cd = mmss(ms(cur.e)); pct = (m - cur.s) / (cur.e - cur.s); }
+        else if (cur) { st = '空き枠'; cdl = n3 ? '次の鑑定まで' : ''; cd = n3 ? mmss(ms(n3.s)) : '--:--'; }
+        else if (first && m < first.s) { st = '開始前'; cdl = n3 ? '最初の鑑定まで' : ''; cd = n3 ? mmss(ms(n3.s)) : '--:--'; }
+        else if (last && m >= last.e) { st = '本日は終了'; cd = 'おつかれさま'; }
+        else { st = '待機'; cd = n3 ? mmss(ms(n3.s)) : '--:--'; cdl = n3 ? '次の鑑定まで' : ''; }
+        if (n3) { who = '次：' + nm(n3); menu = esc(n3.menu) + '　' + hhmm(n3.s) + '〜' + hhmm(n3.se); }
+        if (cur && cur.kind === 'break' && n3) cdl += '　／　次の鑑定 ' + hhmm(n3.s);
+      }
+    }
+    $('main').className = 'main ' + cls;
+    $('state').textContent = st;
+    $('who').textContent = who;
+    $('menu').innerHTML = menu;
+    $('cd').textContent = cd;
+    $('cd').style.fontSize = cd.length > 6 ? 'clamp(36px,10vw,64px)' : '';
+    $('cdl').textContent = cdl;
+    $('bar').style.width = Math.max(0, Math.min(1, pct)) * 100 + '%';
+    $('sub').innerHTML = sub;
+
+    var ne = events.filter(function (ev) { return base + ev.m * 60000 > t; })[0];
+    var lbl = { start: '開始', warn: '予告', end: '終了' };
+    $('nextsnd').textContent = ne ? '次の音：' + hhmm(ne.m) + '　' + lbl[ne.type] + '（あと ' + mmss(base + ne.m * 60000 - t) + '）' : '';
+
+    // 一覧は1分ごと・データ変更時だけ描き直す
+    var lk = Math.floor(m) + '|' + items.length + '|' + bks.length + '|' + opt.hide;
+    if (lk !== lastListKey) { lastListKey = lk; renderList(m); }
+  }
+
+  function renderList(m) {
+    var h = items.map(function (x, i) {
+      var past = m >= x.e ? ' past' : '', cur = x.s <= m && m < x.e ? ' now' : '';
+      if (x.kind === 'bk') {
+        var tg = '<span class="tag' + (x.long ? ' long' : '') + '">' + esc(x.menu) + '</span>' + (x.walk ? '<span class="tag walk">当日</span>' : '');
+        return '<div class="row' + past + cur + (x.walk ? ' walkrow' : '') + '" data-i="' + i + '"><div class="t">' + hhmm(x.s) + '–' + hhmm(x.se) +
+          (x.e > x.se ? '<small>転換 〜' + hhmm(x.e) + '</small>' : '') + '</div><div class="n"><b>' + esc(nm(x)) + '</b>' + tg + '</div></div>';
+      }
+      if (x.kind === 'break') return '<div class="row break' + past + cur + '"><div class="t">' + hhmm(x.s) + '–' + hhmm(x.e) + '</div><div class="n">休憩</div></div>';
+      return '<div class="row empty' + past + cur + '" data-i="' + i + '"><div class="t">' + hhmm(x.s) + '–' + hhmm(x.e) + '</div><div class="n">空き　＋</div></div>';
+    }).join('');
+    $('rows').innerHTML = h || '<div class="row empty"><div class="n">予約枠がありません</div></div>';
+  }
+
+  /* ---------- 空き枠に当日のお客様を入れる ---------- */
+  $('rows').onclick = function (e) {
+    var r = e.target.closest('.row'); if (!r || r.dataset.i == null) return;
+    var x = items[+r.dataset.i]; if (!x) return;
+    var btns = $('slBtns'); btns.innerHTML = '';
+    if (x.kind === 'empty') {
+      $('slT').textContent = hhmm(x.s) + ' の空き枠';
+      $('slP').textContent = '当日のお客様を入れると、この枠も時間どおりに音が鳴ります（この端末だけ）。';
+      Object.keys(menus).forEach(function (name) {
+        var mm = menus[name], fits = true, s = x.s;
+        for (var k = 0; k < mm.size; k++) {
+          var it = items.filter(function (y) { return y.s === s; })[0];
+          if (!it || it.kind !== 'empty') { fits = false; break; }
+          s = it.e;
+        }
+        var b = document.createElement('button');
+        b.className = fits ? 'big' : 'ghost'; b.disabled = !fits;
+        b.textContent = name + '（' + mm.dur + '分）' + (fits ? '' : '：続きの枠が空いていません');
+        b.onclick = function () { walk.push({ start: hhmm(x.s), menu: name }); saveWalk(); build(); lastListKey = ''; closeCv('cvSlot'); };
+        btns.appendChild(b);
+      });
+    } else if (x.kind === 'bk' && x.walk) {
+      $('slT').textContent = hhmm(x.s) + ' 当日のお客様';
+      $('slP').textContent = x.menu;
+      var b = document.createElement('button'); b.className = 'big'; b.textContent = 'この枠を取り消す';
+      b.onclick = function () { walk = walk.filter(function (w) { return toMin(w.start) !== x.s; }); saveWalk(); build(); lastListKey = ''; closeCv('cvSlot'); };
+      btns.appendChild(b);
+    } else return;
+    openCv('cvSlot');
+  };
+  $('slClose').onclick = function () { closeCv('cvSlot'); };
+
+  /* ---------- 予約データの読み込み ---------- */
+  function load(fromStart) {
+    if (!key) return Promise.resolve(false);
+    return fetch(API + '?api=timer&key=' + encodeURIComponent(key) + '&t=' + Date.now(), { redirect: 'follow' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.error === 'key') { netOk = false; showNet(); if (fromStart) return 'key'; askKey('合言葉がちがうようです'); return false; }
+        if (!j || j.error) throw new Error('server');
+        data = j; fetchedAt = Date.now(); netOk = true;
+        localStorage.setItem(LS.data, JSON.stringify({ d: j, at: fetchedAt }));
+        if (j.event && j.event.name) $('ttl').innerHTML = esc(j.event.name) + ' <small>' + esc(j.event.subtitle || '') + '</small>';
+        build(); lastListKey = ''; showNet(); return true;
+      })
+      .catch(function () { netOk = false; showNet(); return false; });
+  }
+  function showNet() {
+    var t = fetchedAt ? new Date(fetchedAt) : null, ts = t ? t.getHours() + ':' + ('0' + t.getMinutes()).slice(-2) : '';
+    var cnt = bks.filter(function (b) { return !b.walk; }).length;
+    $('net').className = 'net' + (netOk ? '' : ' bad');
+    $('net').textContent = netOk ? '● 予約 ' + cnt + '件（' + ts + ' 更新・1分ごとに自動更新）'
+      : (data ? '● 通信できません。' + ts + ' 時点の予約で動いています' : '● 予約を読み込めません');
+  }
+
+  /* ---------- 画面のON（スリープ防止） ---------- */
+  var wl = null;
+  function keepAwake() {
+    try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(function (l) { wl = l; }).catch(function () {}); } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') { keepAwake(); if (ac && ac.state === 'suspended') ac.resume(); lastT = now(); load(); }
+  });
+
+  /* ---------- 開始・設定 ---------- */
+  function openCv(id) { $(id).classList.add('on'); }
+  function closeCv(id) { $(id).classList.remove('on'); }
+  function askKey(msg) { $('keyBox').style.display = ''; $('startMsg').textContent = msg || ''; $('keyIn').value = ''; openCv('cvStart'); }
+
+  if (!key) $('keyBox').style.display = '';
+  openCv('cvStart');
+  $('btnStart').onclick = function () {
+    initAudio(); keepAwake();
+    if ($('keyBox').style.display !== 'none') {
+      var k = $('keyIn').value.trim(); if (!k) { $('startMsg').textContent = '合言葉を入れてください'; return; }
+      key = k; localStorage.setItem(LS.key, key);
+    }
+    $('startMsg').textContent = '読み込み中…'; $('btnStart').disabled = true;
+    load(true).then(function (r) {
+      $('btnStart').disabled = false;
+      if (r === 'key') { askKey('合言葉がちがうようです'); return; }
+      if (!r && !data) { $('startMsg').textContent = '予約を読み込めませんでした。電波を確認して、もう一度押してください。'; return; }
+      $('startMsg').textContent = ''; $('keyBox').style.display = 'none'; closeCv('cvStart'); lastT = now();
+    });
+  };
+  $('keyIn').onkeydown = function (e) { if (e.key === 'Enter') $('btnStart').click(); };
+
+  $('btnReload').onclick = function () { $('net').textContent = '読み込み中…'; load(); };
+  $('btnFull').onclick = function () {
+    var de = document.documentElement;
+    if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else if (de.requestFullscreen) de.requestFullscreen(); else if (de.webkitRequestFullscreen) de.webkitRequestFullscreen();
+  };
+  $('btnOpt').onclick = function () {
+    $('oWarn').value = String(opt.warn); $('oVol').value = opt.vol; $('oVib').checked = opt.vib; $('oHide').checked = opt.hide; openCv('cvOpt');
+  };
+  $('oWarn').onchange = function () { opt.warn = +this.value; saveOpt(); build(); };
+  $('oVol').oninput = function () { opt.vol = +this.value; saveOpt(); };
+  $('oVib').onchange = function () { opt.vib = this.checked; saveOpt(); };
+  $('oHide').onchange = function () { opt.hide = this.checked; saveOpt(); lastListKey = ''; };
+  $('oClose').onclick = function () { closeCv('cvOpt'); };
+  $('oClearWalk').onclick = function () { walk = []; saveWalk(); build(); lastListKey = ''; closeCv('cvOpt'); };
+  $('oKey').onclick = function () { closeCv('cvOpt'); askKey(''); };
+  document.querySelectorAll('[data-snd]').forEach(function (b) { b.onclick = function () { initAudio(); play(b.dataset.snd); }; });
+  $('btnTest').onclick = function () { initAudio(); play('start'); setTimeout(function () { play('warn'); }, 2500); setTimeout(function () { play('end'); }, 5000); };
+
+  /* ---------- 練習モード：最初の予約の10秒前から早送りで流れを確認 ---------- */
+  function setSim(sp) {
+    document.querySelectorAll('[data-sp]').forEach(function (b) { b.classList.toggle('sel', +b.dataset.sp === sp); });
+  }
+  $('btnPractice').onclick = function () {
+    initAudio();
+    var b = bks[0];
+    if (!b) { alertBox('予約がないため練習できません', '一覧の空き枠をタップして、当日枠を入れると練習できます'); return; }
+    sim = { v: dayBase(Date.now()) + b.s * 60000 - 10000, r: Date.now(), sp: 10 };
+    lastT = null; setSim(10); $('sim').classList.add('on'); lastListKey = '';
+  };
+  document.querySelectorAll('[data-sp]').forEach(function (b) {
+    b.onclick = function () { if (!sim) return; var v = now(); sim = { v: v, r: Date.now(), sp: +b.dataset.sp }; lastT = v; setSim(sim.sp); };
+  });
+  $('simEnd').onclick = function () { sim = null; lastT = null; $('sim').classList.remove('on'); lastListKey = ''; hideAlert(); };
+  function alertBox(h, p) { $('slT').textContent = h; $('slP').textContent = p; $('slBtns').innerHTML = ''; openCv('cvSlot'); }
+
+  /* ---------- 動かす ---------- */
+  build(); showNet(); render();
+  setInterval(function () { var t = now(); checkEvents(t); render(); }, 250);
+  setInterval(function () { if (!sim) load(); }, 60000);
+})();
+</script>
+</body>
+</html>
