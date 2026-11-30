@@ -76,6 +76,17 @@
   .nextbox .w{font-size:15px;line-height:1.5}
   .nextbox.soon{border-color:var(--gold);background:#3a2f17}
   .nextbox[hidden]{display:none}
+  .mode{display:flex;gap:0;margin:0 auto 10px;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px}
+  .mode button{flex:1;border:0;background:transparent;border-radius:999px;padding:9px 6px;font-size:14px;color:var(--muted)}
+  .mode button.sel{background:var(--gold);color:#1d1a12;font-weight:700}
+  .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .acts:empty{display:none}
+  .acts button{flex:1 1 160px;border:0;border-radius:14px;padding:18px 10px;font-size:20px;font-weight:700;background:var(--gold);color:#1d1a12}
+  .acts button.endb{background:#c0505c;color:#fff}
+  .acts button.ghost{flex:0 1 auto;background:transparent;border:1px solid var(--line);color:var(--muted);font-size:14px;font-weight:400;padding:10px 14px}
+  .cd.over{color:#ff8f86}
+  .row.done{opacity:.35}
+  .row.pick{border-color:var(--change)}
   .alert h3{font-size:clamp(34px,9vw,72px);margin:0 0 14px;line-height:1.25}
   .alert p{font-size:clamp(18px,4.5vw,28px);margin:0;line-height:1.6}
   .alert small{margin-top:28px;font-size:14px;opacity:.75}
@@ -111,6 +122,11 @@
 
   <div class="clock" id="clock">--:--<span class="sec">--</span></div>
 
+  <div class="mode" id="mode">
+    <button data-mode="auto">時刻に合わせる</button>
+    <button data-mode="manual">自分で管理（手動）</button>
+  </div>
+
   <div class="sim" id="sim">
     <b>練習モード（音と流れの確認用）</b>
     <button data-sp="1">×1</button><button data-sp="10">×10</button><button data-sp="60">×60</button>
@@ -131,6 +147,7 @@
         <div class="c" id="nbC">--:--</div>
         <div class="w" id="nbW"></div>
       </div>
+      <div class="acts" id="acts"></div>
       <div class="nextsnd" id="nextsnd"></div>
     </section>
     <section class="list">
@@ -146,6 +163,7 @@
   </div>
   <div class="note">
     ・音が鳴るとき：<b>鑑定開始</b>／<b>予鈴</b>（次のお客様の時間の5分前・設定で変更）／<b>鑑定終了＝転換スタート</b>。予鈴が鑑定終了と同じ時刻のときは、終了の知らせにまとめて表示します。<br>
+    ・<b>自分で管理（手動）</b>：時計に関係なく、「鑑定開始」「鑑定終了」を押して進めます。予定の鑑定時間（通常15分・ロング30分）が過ぎると終了の音、転換の目安（5分・10分）が過ぎると合図の音が鳴ります。一覧をタップすると、次に呼ぶ方の変更や「完了にする」ができます。<br>
     ・画面を開いたまま（スリープさせずに）使ってください。iPhone はマナーモードでも鳴るよう設定していますが、念のため音量を上げておいてください。
   </div>
 </div>
@@ -354,14 +372,121 @@
       if (ev.pre) p += '<br><b>予鈴：次のお客様まで あと' + opt.pre + '分</b>';
     }
     play(ev.type);
-    $('alert').className = 'alert on ' + ev.type;
+    showAlert(ev.type, h, p);
+  }
+  function showAlert(type, h, p) {
+    $('alert').className = 'alert on ' + type;
     $('aT').textContent = h;
-    $('aP').innerHTML = p;
+    $('aP').innerHTML = p; // p は esc 済み
     clearTimeout(alertTimer);
-    alertTimer = setTimeout(hideAlert, ev.type === 'pre' ? 12000 : 25000);
+    alertTimer = setTimeout(hideAlert, type === 'pre' ? 12000 : 25000);
   }
   function hideAlert() { $('alert').className = 'alert'; }
   $('alert').onclick = hideAlert;
+
+  /* ---------- 手動モード（現在時刻に連動せず、開始・終了を自分で押す） ---------- */
+  var MS = 'tk_manual';
+  var man = { on: false, day: '', done: {}, phase: 'idle', key: null, t0: 0, dur: 0, chg: 0, rang: false, pick: null };
+  try { Object.assign(man, JSON.parse(localStorage.getItem(MS) || '{}')); } catch (e) {}
+  if (man.day !== todayKey()) { man.day = todayKey(); man.done = {}; man.phase = 'idle'; man.key = null; man.pick = null; }
+  function saveMan() { localStorage.setItem(MS, JSON.stringify(man)); }
+  function bkey(b) { return b.s + '|' + (b.name || '') + '|' + b.menu; }
+  function findBk(k) { return k ? bks.filter(function (b) { return bkey(b) === k; })[0] || null : null; }
+  function durOf(b) { var mm = menus[b.menu]; return (mm && mm.dur) || Math.round(b.se - b.s); }
+  function chgOf(b) { var c = Math.round((b.e - b.s) - durOf(b)); return c > 0 ? c : 5; }
+  function manNext() {
+    var p = findBk(man.pick);
+    if (p && !man.done[man.pick] && man.pick !== man.key) return p;
+    return bks.filter(function (b) { var k = bkey(b); return !man.done[k] && k !== man.key; })[0] || null;
+  }
+  function clockStr(t) { var d = new Date(t); return d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
+
+  function manAct(a) {
+    initAudio();
+    if (a === 'start') {
+      var b = manNext(); if (!b) return;
+      if (man.phase === 'talk' && man.key) man.done[man.key] = true;
+      man.phase = 'talk'; man.key = bkey(b); man.t0 = now(); man.dur = durOf(b); man.chg = chgOf(b); man.rang = false; man.pick = null;
+      play('start');
+    } else if (a === 'end') {
+      if (man.key) man.done[man.key] = true;
+      man.phase = 'change'; man.t0 = now(); man.rang = false;
+    } else if (a === 'cancel') {
+      man.phase = 'idle'; man.pick = man.key; man.key = null;
+    } else if (a === 'idle') {
+      man.phase = 'idle'; man.key = null;
+    }
+    saveMan(); lastListKey = ''; hideAlert(); lastActs = null;
+  }
+  // 手動モードの音：予定の鑑定時間が過ぎたら「終了」、転換の目安が過ぎたら「開始」の合図
+  function manCheck(t) {
+    if (man.rang || (man.phase !== 'talk' && man.phase !== 'change')) return;
+    var el = (t - man.t0) / 60000, b = findBk(man.key), nx = manNext();
+    if (man.phase === 'talk' && el >= man.dur) {
+      man.rang = true; saveMan(); play('end');
+      showAlert('end', '鑑定時間になりました', (b ? esc(nm(b)) + '　' : '') + man.dur + '分が経ちました<br>終わったら「鑑定終了」を押してください');
+    } else if (man.phase === 'change' && el >= man.chg) {
+      man.rang = true; saveMan(); play('pre');
+      showAlert('pre', '転換の時間が終わりました', nx ? '次のお客様：' + esc(nm(nx)) + '（' + esc(nx.menu) + '）<br>「次の鑑定を開始」を押してください' : '次のお客様はいません');
+    }
+  }
+  var lastActs = null;
+  function setActs(list) {
+    var h = list.map(function (a) { return '<button data-act="' + a[0] + '" class="' + (a[2] || '') + '">' + a[1] + '</button>'; }).join('');
+    if (h !== lastActs) { lastActs = h; $('acts').innerHTML = h; }
+  }
+  $('acts').onclick = function (e) { var b = e.target.closest('[data-act]'); if (b) manAct(b.dataset.act); };
+
+  function renderManual(t) {
+    var b = findBk(man.key), nx = manNext(), el = t - man.t0, rem, over = false;
+    var cls = '', st, who = '', menu = '', cd = '--:--', cdl = '', pct = 0, sub = '', acts = [];
+    if (man.phase === 'talk' && b) {
+      rem = man.dur * 60000 - el; over = rem < 0;
+      cls = 'talk'; st = '鑑定中（手動）'; who = nm(b); menu = esc(b.menu) + '　' + man.dur + '分';
+      cd = over ? '+' + mmss(-rem) : mmss(rem); cdl = over ? '予定の時間を超えています' : '予定の終了まで';
+      pct = el / (man.dur * 60000);
+      sub = '開始 <b>' + clockStr(man.t0) + '</b>　予定終了 <b>' + clockStr(man.t0 + man.dur * 60000) + '</b>' +
+            '<br>次：' + (nx ? esc(nm(nx)) + '（' + esc(nx.menu) + '）' : 'なし');
+      acts = [['end', '鑑定終了', 'endb'], ['cancel', '開始を取り消す', 'ghost']];
+    } else if (man.phase === 'change') {
+      rem = man.chg * 60000 - el; over = rem < 0;
+      cls = 'change'; st = '転換中（手動）'; who = nx ? '次：' + nm(nx) : '次のお客様はいません'; menu = nx ? esc(nx.menu) + '　' + durOf(nx) + '分' : '';
+      cd = over ? '+' + mmss(-rem) : mmss(rem); cdl = over ? '転換の目安（' + man.chg + '分）を過ぎました' : '転換の目安（' + man.chg + '分）まで';
+      pct = el / (man.chg * 60000);
+      sub = 'お見送り・片付け・次の方のご案内を';
+      acts = nx ? [['start', '次の鑑定を開始'], ['idle', '待機にする', 'ghost']] : [['idle', '待機にする', 'ghost']];
+    } else {
+      st = '待機（手動）';
+      if (nx) {
+        who = '次：' + nm(nx); menu = esc(nx.menu) + '　' + durOf(nx) + '分';
+        cd = durOf(nx) + ':00'; cdl = '「鑑定開始」を押すとスタート';
+        sub = '予約の時間 <b>' + hhmm(nx.s) + '</b>　※一覧をタップすると、次に呼ぶ方を変えられます';
+        acts = [['start', '鑑定開始']];
+      } else { who = 'お客様はいません'; cd = 'おつかれさま'; sub = '一覧の「空き」から当日のお客様を足すこともできます'; }
+    }
+    $('main').className = 'main ' + cls;
+    $('state').textContent = st;
+    $('who').textContent = who;
+    $('menu').innerHTML = menu;
+    $('cd').textContent = cd;
+    $('cd').className = 'cd' + (over ? ' over' : '');
+    $('cd').style.fontSize = cd.length > 6 ? 'clamp(36px,10vw,64px)' : '';
+    $('cdl').textContent = cdl;
+    $('bar').style.width = Math.max(0, Math.min(1, pct)) * 100 + '%';
+    $('sub').innerHTML = sub;
+    $('nextbox').hidden = true;
+    $('nextsnd').textContent = man.phase === 'talk' && !man.rang ? '次の音：予定の終了 ' + clockStr(man.t0 + man.dur * 60000)
+      : man.phase === 'change' && !man.rang ? '次の音：転換の目安 ' + clockStr(man.t0 + man.chg * 60000) : '';
+    setActs(acts);
+  }
+
+  function setMode(on) {
+    man.on = on; saveMan(); lastT = null; lastListKey = ''; lastActs = null; hideAlert();
+    document.querySelectorAll('[data-mode]').forEach(function (b) { b.classList.toggle('sel', (b.dataset.mode === 'manual') === on); });
+    $('btnPractice').style.display = on ? 'none' : '';
+    if (!on) { setActs([]); $('cd').className = 'cd'; }
+  }
+  document.querySelectorAll('[data-mode]').forEach(function (b) { b.onclick = function () { setMode(b.dataset.mode === 'manual'); }; });
 
   /* ---------- 画面の表示 ---------- */
   var lastListKey = '';
@@ -369,6 +494,13 @@
     var t = now(), d = new Date(t), base = dayBase(t), m = (t - base) / 60000;
     $('clock').innerHTML = d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2) + '<span class="sec">' + ('0' + d.getSeconds()).slice(-2) + '</span>';
     var ms = function (min) { return base + min * 60000 - t; };
+
+    if (man.on && data) {
+      renderManual(t);
+      var mk = 'M|' + items.length + '|' + bks.length + '|' + opt.hide + '|' + man.key + '|' + man.pick + '|' + Object.keys(man.done).length;
+      if (mk !== lastListKey) { lastListKey = mk; renderList(m); }
+      return;
+    }
 
     var cls = '', st = '—', who = '', menu = '', cd = '--:--', cdl = '', pct = 0, sub = '';
     if (!data) {
@@ -433,6 +565,11 @@
   function renderList(m) {
     var h = items.map(function (x, i) {
       var past = m >= x.e ? ' past' : '', cur = x.s <= m && m < x.e ? ' now' : '';
+      if (man.on) {
+        var k = x.kind === 'bk' ? bkey(x) : '';
+        past = k && man.done[k] ? ' done' : '';
+        cur = k && k === man.key && man.phase === 'talk' ? ' now' : (k && manNext() === x ? ' pick' : '');
+      }
       if (x.kind === 'bk') {
         var tg = '<span class="tag' + (x.long ? ' long' : '') + '">' + esc(x.menu) + '</span>' + (x.walk ? '<span class="tag walk">当日</span>' : '');
         return '<div class="row' + past + cur + (x.walk ? ' walkrow' : '') + '" data-i="' + i + '"><div class="t">' + hhmm(x.s) + '–' + hhmm(x.se) +
@@ -465,12 +602,26 @@
         b.onclick = function () { walk.push({ start: hhmm(x.s), menu: name }); saveWalk(); build(); lastListKey = ''; closeCv('cvSlot'); };
         btns.appendChild(b);
       });
-    } else if (x.kind === 'bk' && x.walk) {
-      $('slT').textContent = hhmm(x.s) + ' 当日のお客様';
-      $('slP').textContent = x.menu;
-      var b = document.createElement('button'); b.className = 'big'; b.textContent = 'この枠を取り消す';
-      b.onclick = function () { walk = walk.filter(function (w) { return toMin(w.start) !== x.s; }); saveWalk(); build(); lastListKey = ''; closeCv('cvSlot'); };
-      btns.appendChild(b);
+    } else if (x.kind === 'bk' && (x.walk || man.on)) {
+      var k = bkey(x);
+      $('slT').textContent = hhmm(x.s) + '　' + nm(x);
+      $('slP').textContent = x.menu + (man.on && man.done[k] ? '（完了）' : '');
+      var add = function (label, cls, fn) {
+        var b = document.createElement('button'); b.className = cls; b.textContent = label;
+        b.onclick = function () { fn(); saveMan(); lastListKey = ''; lastActs = null; closeCv('cvSlot'); };
+        btns.appendChild(b);
+      };
+      if (man.on && k !== man.key) {
+        if (man.done[k]) add('未完了に戻す', 'big', function () { delete man.done[k]; });
+        else {
+          add('次に呼ぶ方にする', 'big', function () { man.pick = k; });
+          add('完了にする（来なかった・済んだ）', 'ghost', function () { man.done[k] = true; if (man.pick === k) man.pick = null; });
+        }
+      }
+      if (x.walk) add('この当日枠を取り消す', 'ghost', function () {
+        walk = walk.filter(function (w) { return toMin(w.start) !== x.s; }); saveWalk(); build();
+      });
+      if (!btns.children.length) return;
     } else return;
     openCv('cvSlot');
   };
@@ -569,7 +720,8 @@
 
   /* ---------- 動かす ---------- */
   build(); showNet(); render();
-  setInterval(function () { var t = now(); checkEvents(t); render(); }, 250);
+  setMode(!!man.on);
+  setInterval(function () { var t = now(); if (man.on) manCheck(t); else checkEvents(t); render(); }, 250);
   setInterval(function () { if (!sim) load(); }, 60000);
 })();
 </script>
