@@ -68,7 +68,14 @@
   /* 全画面のお知らせ */
   .alert{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px;z-index:50}
   .alert.on{display:flex;animation:flash 1s ease-in-out 3}
-  .alert.start{background:#2c5d3f} .alert.end{background:#7a2f37} .alert.warn{background:#6b5520}
+  .alert.start{background:#2c5d3f} .alert.end{background:#7a2f37} .alert.pre{background:#6b5520}
+  .alert p b{color:#ffe3a3}
+  .nextbox{margin-top:14px;padding:12px 14px;border-radius:14px;background:#0f1a30;border:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .nextbox .l{font-size:14px;color:var(--muted);flex:1 1 100%}
+  .nextbox .c{font-variant-numeric:tabular-nums;font-size:clamp(36px,9vw,56px);font-weight:600;line-height:1;color:var(--gold)}
+  .nextbox .w{font-size:15px;line-height:1.5}
+  .nextbox.soon{border-color:var(--gold);background:#3a2f17}
+  .nextbox[hidden]{display:none}
   .alert h3{font-size:clamp(34px,9vw,72px);margin:0 0 14px;line-height:1.25}
   .alert p{font-size:clamp(18px,4.5vw,28px);margin:0;line-height:1.6}
   .alert small{margin-top:28px;font-size:14px;opacity:.75}
@@ -119,6 +126,11 @@
       <div class="cdl" id="cdl"></div>
       <div class="bar"><i id="bar"></i></div>
       <div class="sub" id="sub"></div>
+      <div class="nextbox" id="nextbox" hidden>
+        <div class="l">次のお客様の時間まで</div>
+        <div class="c" id="nbC">--:--</div>
+        <div class="w" id="nbW"></div>
+      </div>
       <div class="nextsnd" id="nextsnd"></div>
     </section>
     <section class="list">
@@ -133,7 +145,7 @@
     <button id="btnTest">音のテスト</button>
   </div>
   <div class="note">
-    ・音が鳴るとき：<b>鑑定開始</b>／<b>終了の予告</b>（設定で変更）／<b>鑑定終了＝転換スタート</b>。転換が終わると次の方の「開始」の音が鳴ります。<br>
+    ・音が鳴るとき：<b>鑑定開始</b>／<b>予鈴</b>（次のお客様の時間の5分前・設定で変更）／<b>鑑定終了＝転換スタート</b>。予鈴が鑑定終了と同じ時刻のときは、終了の知らせにまとめて表示します。<br>
     ・画面を開いたまま（スリープさせずに）使ってください。iPhone はマナーモードでも鳴るよう設定していますが、念のため音量を上げておいてください。
   </div>
 </div>
@@ -159,16 +171,16 @@
 <div class="cover" id="cvOpt">
   <div class="panel">
     <h2>設定</h2>
-    <div class="fld"><label>終了の予告</label>
-      <select id="oWarn">
-        <option value="0">鳴らさない</option><option value="1">1分前</option><option value="2">2分前</option>
-        <option value="3">3分前</option><option value="5">5分前</option>
+    <div class="fld"><label>予鈴（次のお客様の時間の何分前に鳴らすか）</label>
+      <select id="oPre">
+        <option value="0">鳴らさない</option><option value="3">3分前</option><option value="5">5分前</option>
+        <option value="10">10分前</option>
       </select></div>
     <div class="fld"><label>音量</label><input type="range" id="oVol" min="0.1" max="1" step="0.05"></div>
     <label class="chk"><input type="checkbox" id="oVib">ふるえる（Android のみ）</label>
     <label class="chk"><input type="checkbox" id="oHide">お名前を隠す（お客様から画面が見えるとき）</label>
     <div class="fld"><label>音のテスト</label>
-      <div class="tests"><button data-snd="start">開始</button><button data-snd="warn">予告</button><button data-snd="end">終了</button></div></div>
+      <div class="tests"><button data-snd="start">開始</button><button data-snd="pre">予鈴</button><button data-snd="end">終了</button></div></div>
     <button class="ghost" id="oClearWalk">当日追加した枠をすべて消す</button>
     <button class="ghost" id="oKey">合言葉を入れ直す</button>
     <button class="big" id="oClose">閉じる</button>
@@ -192,8 +204,9 @@
   var LS = { key: 'tk_key', data: 'tk_data', walk: 'tk_walk', opt: 'tk_opt' };
   var $ = function (id) { return document.getElementById(id); };
 
-  var opt = { warn: 2, vol: 0.8, vib: true, hide: false };
+  var opt = { pre: 5, vol: 0.8, vib: true, hide: false };
   try { Object.assign(opt, JSON.parse(localStorage.getItem(LS.opt) || '{}')); } catch (e) {}
+  delete opt.warn; // 旧設定（終了の予告）は使わない
   function saveOpt() { localStorage.setItem(LS.opt, JSON.stringify(opt)); }
 
   // 合言葉：URLの #key=xxx で渡せる（1回開けばこの端末に保存）
@@ -263,10 +276,16 @@
     bks.forEach(function (b) { if (items.indexOf(b) < 0) { b.kind = 'bk'; items.push(b); } }); // 枠の外の予約
     items.sort(function (a, b) { return a.s - b.s; });
 
-    bks.forEach(function (b, i) {
-      events.push({ id: 'start' + b.s, type: 'start', m: b.s, b: b, i: i });
-      if (opt.warn > 0 && b.se - opt.warn > b.s) events.push({ id: 'warn' + b.s, type: 'warn', m: b.se - opt.warn, b: b, i: i });
-      events.push({ id: 'end' + b.s, type: 'end', m: b.se, b: b, i: i });
+    bks.forEach(function (b) {
+      events.push({ type: 'start', m: b.s, b: b });
+      events.push({ type: 'end', m: b.se, b: b });
+    });
+    // 予鈴：次のお客様の時間の○分前。鑑定終了と同じ時刻なら終了の知らせにまとめる
+    if (opt.pre > 0) bks.forEach(function (b) {
+      var pm = b.s - opt.pre;
+      var same = events.filter(function (ev) { return ev.type === 'end' && Math.abs(ev.m - pm) < 1e-6; })[0];
+      if (same) same.pre = b;
+      else events.push({ type: 'pre', m: pm, b: b });
     });
     events.sort(function (a, b) { return a.m - b.m; });
   }
@@ -296,10 +315,10 @@
   }
   var SOUNDS = {
     start: function () { [784, 988, 1175, 1568].forEach(function (f, i) { bell(f, i * 0.22, 1.6, 0.5); }); },
-    warn: function () { bell(1047, 0, 1.4, 0.35); bell(1047, 0.45, 1.6, 0.35); },
+    pre: function () { for (var r = 0; r < 2; r++) { bell(1047, r * 1.4, 1.4, 0.45); bell(1047, r * 1.4 + 0.45, 1.6, 0.45); } },
     end: function () { for (var r = 0; r < 2; r++) [1319, 1047, 880, 659].forEach(function (f, i) { bell(f, r * 2.6 + i * 0.5, 2.2, 0.6); }); }
   };
-  var VIB = { start: [300, 150, 300], warn: [200], end: [600, 200, 600, 200, 600] };
+  var VIB = { start: [300, 150, 300], pre: [200, 100, 200], end: [600, 200, 600, 200, 600] };
   function play(type) {
     if (!ac) initAudio(); if (!ac) return;
     if (ac.state === 'suspended') ac.resume();
@@ -312,7 +331,7 @@
   var lastT = null, alertTimer = null;
   function checkEvents(t) {
     if (lastT === null || t < lastT || t - lastT > 5 * 60000) { lastT = t; return; } // 時刻が飛んだときは鳴らさない
-    var base = dayBase(t), hit = null, rank = { warn: 1, start: 2, end: 3 };
+    var base = dayBase(t), hit = null, rank = { pre: 1, start: 2, end: 3 };
     events.forEach(function (ev) {
       var et = base + ev.m * 60000;
       if (et > lastT && et <= t && (!hit || rank[ev.type] >= rank[hit.type])) hit = ev;
@@ -325,20 +344,21 @@
     if (ev.type === 'start') {
       h = '鑑定スタート';
       p = esc(nm(b)) + '<br>' + esc(b.menu) + '　' + hhmm(b.s) + '〜' + hhmm(b.se);
-    } else if (ev.type === 'warn') {
-      h = '終了 ' + opt.warn + '分前';
-      p = esc(nm(b)) + '　' + hhmm(b.se) + ' に終了です';
+    } else if (ev.type === 'pre') {
+      h = '予鈴　次のお客様まで ' + opt.pre + '分';
+      p = hhmm(b.s) + '　' + esc(nm(b)) + '（' + esc(b.menu) + '）';
     } else {
       h = '鑑定終了の時間です';
       p = (b.e > b.se ? '転換 ' + Math.round(b.e - b.se) + '分（〜' + hhmm(b.e) + '）<br>' : '') +
           (nx ? '次は ' + hhmm(nx.s) + '　' + esc(nm(nx)) + '（' + esc(nx.menu) + '）' : '次の予約はありません');
+      if (ev.pre) p += '<br><b>予鈴：次のお客様まで あと' + opt.pre + '分</b>';
     }
     play(ev.type);
     $('alert').className = 'alert on ' + ev.type;
     $('aT').textContent = h;
     $('aP').innerHTML = p;
     clearTimeout(alertTimer);
-    alertTimer = setTimeout(hideAlert, ev.type === 'warn' ? 8000 : 25000);
+    alertTimer = setTimeout(hideAlert, ev.type === 'pre' ? 12000 : 25000);
   }
   function hideAlert() { $('alert').className = 'alert'; }
   $('alert').onclick = hideAlert;
@@ -391,8 +411,18 @@
     $('bar').style.width = Math.max(0, Math.min(1, pct)) * 100 + '%';
     $('sub').innerHTML = sub;
 
+    // 次のお客様の時間までのカウントダウン
+    var nb = data ? bks.filter(function (b) { return b.s > m; })[0] : null;
+    $('nextbox').hidden = !nb;
+    if (nb) {
+      var left = ms(nb.s);
+      $('nbC').textContent = mmss(left);
+      $('nbW').textContent = hhmm(nb.s) + '〜　' + nm(nb) + '（' + nb.menu + '）';
+      $('nextbox').className = 'nextbox' + (opt.pre > 0 && left <= opt.pre * 60000 ? ' soon' : '');
+    }
+
     var ne = events.filter(function (ev) { return base + ev.m * 60000 > t; })[0];
-    var lbl = { start: '開始', warn: '予告', end: '終了' };
+    var lbl = { start: '開始', pre: '予鈴', end: '終了' };
     $('nextsnd').textContent = ne ? '次の音：' + hhmm(ne.m) + '　' + lbl[ne.type] + '（あと ' + mmss(base + ne.m * 60000 - t) + '）' : '';
 
     // 一覧は1分ごと・データ変更時だけ描き直す
@@ -508,9 +538,9 @@
     else if (de.requestFullscreen) de.requestFullscreen(); else if (de.webkitRequestFullscreen) de.webkitRequestFullscreen();
   };
   $('btnOpt').onclick = function () {
-    $('oWarn').value = String(opt.warn); $('oVol').value = opt.vol; $('oVib').checked = opt.vib; $('oHide').checked = opt.hide; openCv('cvOpt');
+    $('oPre').value = String(opt.pre); $('oVol').value = opt.vol; $('oVib').checked = opt.vib; $('oHide').checked = opt.hide; openCv('cvOpt');
   };
-  $('oWarn').onchange = function () { opt.warn = +this.value; saveOpt(); build(); };
+  $('oPre').onchange = function () { opt.pre = +this.value; saveOpt(); build(); };
   $('oVol').oninput = function () { opt.vol = +this.value; saveOpt(); };
   $('oVib').onchange = function () { opt.vib = this.checked; saveOpt(); };
   $('oHide').onchange = function () { opt.hide = this.checked; saveOpt(); lastListKey = ''; };
@@ -518,7 +548,7 @@
   $('oClearWalk').onclick = function () { walk = []; saveWalk(); build(); lastListKey = ''; closeCv('cvOpt'); };
   $('oKey').onclick = function () { closeCv('cvOpt'); askKey(''); };
   document.querySelectorAll('[data-snd]').forEach(function (b) { b.onclick = function () { initAudio(); play(b.dataset.snd); }; });
-  $('btnTest').onclick = function () { initAudio(); play('start'); setTimeout(function () { play('warn'); }, 2500); setTimeout(function () { play('end'); }, 5000); };
+  $('btnTest').onclick = function () { initAudio(); play('start'); setTimeout(function () { play('pre'); }, 2500); setTimeout(function () { play('end'); }, 5000); };
 
   /* ---------- 練習モード：最初の予約の10秒前から早送りで流れを確認 ---------- */
   function setSim(sp) {
@@ -528,7 +558,7 @@
     initAudio();
     var b = bks[0];
     if (!b) { alertBox('予約がないため練習できません', '一覧の空き枠をタップして、当日枠を入れると練習できます'); return; }
-    sim = { v: dayBase(Date.now()) + b.s * 60000 - 10000, r: Date.now(), sp: 10 };
+    sim = { v: dayBase(Date.now()) + Math.min(b.s, events[0].m) * 60000 - 10000, r: Date.now(), sp: 10 }; // 最初の予鈴の10秒前から
     lastT = null; setSim(10); $('sim').classList.add('on'); lastListKey = '';
   };
   document.querySelectorAll('[data-sp]').forEach(function (b) {
