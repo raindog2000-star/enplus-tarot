@@ -73,6 +73,7 @@
   .nextbox{margin-top:14px;padding:12px 14px;border-radius:14px;background:#0f1a30;border:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   .nextbox .l{font-size:14px;color:var(--muted);flex:1 1 100%}
   .nextbox .c{font-variant-numeric:tabular-nums;font-size:clamp(36px,9vw,56px);font-weight:600;line-height:1;color:var(--gold)}
+  .nextbox .c small{font-size:.42em;font-weight:600;margin:0 .12em}
   .nextbox .w{font-size:15px;line-height:1.5}
   .nextbox.soon{border-color:var(--gold);background:#3a2f17}
   .nextbox[hidden]{display:none}
@@ -200,7 +201,6 @@
     <div class="fld"><label>音のテスト</label>
       <div class="tests"><button data-snd="start">開始</button><button data-snd="pre">予鈴</button><button data-snd="end">終了</button></div></div>
     <button class="ghost" id="oClearWalk">当日追加した枠をすべて消す</button>
-    <button class="ghost" id="oKey">合言葉を入れ直す</button>
     <button class="big" id="oClose">閉じる</button>
   </div>
 </div>
@@ -548,7 +548,8 @@
     $('nextbox').hidden = !nb;
     if (nb) {
       var left = ms(nb.s);
-      $('nbC').textContent = mmss(left);
+      var ls = Math.max(0, Math.ceil(left / 1000)), lh = Math.floor(ls / 3600), lm = Math.floor(ls % 3600 / 60);
+      $('nbC').innerHTML = (lh ? lh + '<small>時間</small>' : '') + lm + '<small>分</small>' + ('0' + ls % 60).slice(-2) + '<small>秒</small>'; // 時刻と見分けやすいように
       $('nbW').textContent = hhmm(nb.s) + '〜　' + nm(nb) + '（' + nb.menu + '）';
       $('nextbox').className = 'nextbox' + (opt.pre > 0 && left <= opt.pre * 60000 ? ' soon' : '');
     }
@@ -696,7 +697,6 @@
   $('oHide').onchange = function () { opt.hide = this.checked; saveOpt(); lastListKey = ''; };
   $('oClose').onclick = function () { closeCv('cvOpt'); };
   $('oClearWalk').onclick = function () { walk = []; saveWalk(); build(); lastListKey = ''; closeCv('cvOpt'); };
-  $('oKey').onclick = function () { closeCv('cvOpt'); askKey(''); };
   document.querySelectorAll('[data-snd]').forEach(function (b) { b.onclick = function () { initAudio(); play(b.dataset.snd); }; });
   $('btnTest').onclick = function () { initAudio(); play('start'); setTimeout(function () { play('pre'); }, 2500); setTimeout(function () { play('end'); }, 5000); };
 
